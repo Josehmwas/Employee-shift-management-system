@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Work Schedule Report - Powerstar</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background-color: #f5f5f5; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        h1 { color: #2c3e50; border-bottom: 3px solid #3498db; padding-bottom: 10px; }
+        h2 { color: #34495e; margin-top: 30px; }
+        .filter-section { background-color: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .filter-section form { display: flex; gap: 15px; align-items: center; flex-wrap: wrap; }
+        .filter-section input, .filter-section button { padding: 8px 12px; border: 1px solid #bdc3c7; border-radius: 4px; }
+        .filter-section button { background-color: #3498db; color: white; cursor: pointer; border: none; font-weight: bold; }
+        .filter-section button:hover { background-color: #2980b9; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; background-color: white; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+        th { background-color: #3498db; color: white; font-weight: bold; }
+        tr:nth-child(even) { background-color: #f9f9f9; }
+        tr:hover { background-color: #f0f0f0; }
+        .card { background-color: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .metric { display: inline-block; margin: 10px 20px 10px 0; }
+        .metric-value { font-size: 28px; font-weight: bold; color: #3498db; }
+        .metric-label { font-size: 14px; color: #7f8c8d; }
+        .back-link { color: #3498db; text-decoration: none; font-weight: bold; }
+        .back-link:hover { text-decoration: underline; }
+        .search-box { padding: 8px 12px; border: 1px solid #bdc3c7; border-radius: 4px; width: 250px; }
+        table thead { position: sticky; top: 0; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        @media (max-width: 768px) { .grid-2 { grid-template-columns: 1fr; } }
+        .export-btn { background-color: #27ae60; color: white; padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .export-btn:hover { background-color: #229954; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>📅 Employee Work Schedule Report</h1>
+    <p><a href="{{ url_for('home') }}" class="back-link">⬅ Back to Dashboard</a></p>
+    
+    <!-- Date Filter Section -->
+    <div class="filter-section">
+        <form method="GET">
+            <label for="start_date">Start Date:</label>
+            <input type="date" id="start_date" name="start_date" value="{{ start_date }}">
+            
+            <label for="end_date">End Date:</label>
+            <input type="date" id="end_date" name="end_date" value="{{ end_date }}">
+            
+            <button type="submit">Filter</button>
+            <button type="button" onclick="exportToCSV()" class="export-btn">📥 Export to CSV</button>
+        </form>
+    </div>
+    
+    <!-- Key Metrics -->
+    <div class="card grid-2">
+        <div>
+            <div class="metric">
+                <div class="metric-value">{{ schedule_data|length }}</div>
+                <div class="metric-label">Total Work Days Marked</div>
+            </div>
+        </div>
+        <div>
+            <div class="metric">
+                <div class="metric-value">{{ user_work_stats|length }}</div>
+                <div class="metric-label">Employees with Records</div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Auto Scheduler Section -->
+    <div class="card">
+        <h2>🤖 Automated Shift Rotation</h2>
+        <p style="color: #7f8c8d; font-size: 14px; margin-top: 0;">Automatically assign employees to shifts in a round-robin fashion over a date range.</p>
+        <div class="filter-section" style="margin-bottom: 0; box-shadow: none; border: 1px solid #ddd;">
+            <form action="{{ url_for('auto_schedule') }}" method="POST">
+                <label for="auto_start_date">Start Date:</label>
+                <input type="date" id="auto_start_date" name="start_date" required>
+                
+                <label for="auto_end_date">End Date:</label>
+                <input type="date" id="auto_end_date" name="end_date" required>
+                
+                <label for="department">Department:</label>
+                <input type="text" id="department" name="department" value="General" required style="width: 120px;">
+                
+                <label for="shift_id">Shift:</label>
+                <select id="shift_id" name="shift_id" required style="padding: 8px 12px; border: 1px solid #bdc3c7; border-radius: 4px;">
+                    <option value="">Select a shift...</option>
+                    {% for shift in available_shifts %}
+                    <option value="{{ shift.id }}">{{ shift.role }} ({{ shift.time }}) - {{ shift.department }}</option>
+                    {% endfor %}
+                </select>
+                
+                <label style="display: flex; align-items: center; gap: 5px; cursor: pointer;">
+                    <input type="checkbox" id="exclude_weekends" name="exclude_weekends" checked>
+                    <span style="font-size: 14px; font-weight: bold; color: #2c3e50;">Exclude Weekends</span>
+                </label>
+                
+                <button type="submit" style="background-color: #9b59b6;">Run Auto Scheduler</button>
+            </form>
+        </div>
+    </div>
+    
+    <!-- User Work Statistics -->
+    <div class="card">
+        <h2>👥 Employee Work Statistics</h2>
+        <div style="margin-bottom: 15px;">
+            <strong>Search:</strong>
+            <input type="text" class="search-box" id="statsSearch" placeholder="Search username..." onkeyup="filterTable('statsTable', 0)">
+        </div>
+        <table id="statsTable">
+            <thead>
+                <tr>
+                    <th>Username</th>
+                    <th>Total Work Days</th>
+                    <th>This Month Days</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for user in user_work_stats %}
+                <tr>
+                    <td><strong>{{ user.username }}</strong></td>
+                    <td style="color: #27ae60; font-weight: bold;">{{ user.total_work_days }}</td>
+                    <td style="color: #3498db; font-weight: bold;">{{ user.this_month_days }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="3" style="text-align: center; color: #7f8c8d;">No work schedule data found for the selected date range.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    
+    <!-- Detailed Work Schedule Log -->
+    <div class="card">
+        <h2>📝 Work Schedule Log ({{ start_date }} to {{ end_date }})</h2>
+        <div style="margin-bottom: 15px;">
+            <strong>Search:</strong>
+            <input type="text" class="search-box" id="scheduleSearch" placeholder="Search username or role..." onkeyup="filterTable('scheduleTable', 1)">
+        </div>
+        <table id="scheduleTable">
+            <thead>
+                <tr>
+                    <th>Username</th>
+                    <th>Work Date</th>
+                    <th>Shift Role</th>
+                    <th>Shift Time</th>
+                    <th>Notes</th>
+                    <th>Record Date</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for schedule in schedule_data %}
+                <tr>
+                    <td><strong>{{ schedule.username }}</strong></td>
+                    <td>{{ schedule.work_date }}</td>
+                    <td>{{ schedule.shift_role }}</td>
+                    <td>{{ schedule.shift_time }}</td>
+                    <td>
+                        {% if schedule.notes %}
+                            <span title="{{ schedule.notes }}">{{ schedule.notes[:50] }}{% if schedule.notes|length > 50 %}...{% endif %}</span>
+                        {% else %}
+                            <span style="color: #bdc3c7;">-</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ schedule.created_date[:10] }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" style="text-align: center; color: #7f8c8d;">No work schedule records for the selected date range.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    function filterTable(tableId, columnIndex) {
+        const input = document.getElementById(tableId.replace('Table', 'Search'));
+        const filter = input.value.toUpperCase();
+        const table = document.getElementById(tableId);
+        const tr = table.getElementsByTagName("tr");
+        
+        for (let i = 1; i < tr.length; i++) {
+            const td = tr[i].getElementsByTagName("td")[columnIndex];
+            if (td) {
+                if (td.textContent.toUpperCase().indexOf(filter) > -1) {
+                    tr[i].style.display = "";
+                } else {
+                    tr[i].style.display = "none";
+                }
+            }
+        }
+    }
+    
+    function exportToCSV() {
+        const tables = ['statsTable', 'scheduleTable'];
+        let csv = '';
+        
+        tables.forEach(tableId => {
+            const table = document.getElementById(tableId);
+            if (table) {
+                const headerText = table.parentElement.querySelector('h2') ? table.parentElement.querySelector('h2').textContent : tableId;
+                csv += '\n\n' + headerText + '\n';
+                const rows = table.querySelectorAll('tr');
+                rows.forEach(row => {
+                    const cells = row.querySelectorAll('td, th');
+                    const rowData = Array.from(cells).map(cell => '"' + cell.textContent.trim().replace(/"/g, '""') + '"').join(',');
+                    csv += rowData + '\n';
+                });
+            }
+        });
+        
+        const link = document.createElement('a');
+        link.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+        link.download = `work_schedule_report_${new Date().toISOString().split('T')[0]}.csv`;
+        link.click();
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Powerstar Staff Portal</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+        <h1>Powerstar Staff Portal</h1>
+        <p>Welcome, <strong>{{ session.username }}</strong> [<a href="{{ url_for('logout') }}" class="btn btn-outline btn-sm">Log Out</a>]</p>
+    </div>
+
+    <div class="actions-bar">
+        {% if can_manage_users %}
+            <a href="{{ url_for('manage_users') }}" class="btn btn-success">⚙️ Manage Users</a>
+        {% endif %}
+        {% if can_view_reports %}
+            <a href="{{ url_for('reports') }}" class="btn" style="background-color: #9b59b6; color: white;">📊 View Swap Reports</a>
+        {% endif %}
+        {% if can_view_schedule_report %}
+            <a href="{{ url_for('schedule_report') }}" class="btn btn-warning">📅 Work Schedule Records</a>
+        {% endif %}
+        {% if can_view_calendar %}
+            <a href="{{ url_for('calendar') }}" class="btn btn-secondary">📆 Work Calendar</a>
+        {% endif %}
+    </div>
+
+    {% if can_manage_schedule %}
+        <div class="card" style="border-left: 4px solid var(--warning-color);">
+            <h3 style="color: var(--warning-color); margin-top: 0;">Schedule Management</h3>
+            <p style="font-size: 0.9em; color: var(--text-light); margin-bottom: 15px;">Post open shifts to the swap board for staff to claim.</p>
+            <form action="{{ url_for('add_open_shift') }}" method="POST">
+                <div class="form-group">
+                    <input type="text" name="role" placeholder="e.g., Night Shift Cashier" required>
+                </div>
+                <div class="form-group">
+                    <input type="text" name="time" placeholder="e.g., 22:00 - 06:00" required>
+                </div>
+                <div class="form-group">
+                    <input type="text" name="department" value="General" placeholder="Department" required style="width: 120px;">
+                </div>
+                <div class="form-group">
+                    <input type="text" name="location" value="Main Office" placeholder="Location" required style="width: 120px;">
+                </div>
+                <div class="form-group">
+                    <input type="number" name="break_minutes" value="30" min="0" placeholder="Break" required style="width: 80px;">
+                </div>
+                <button type="submit" class="btn btn-warning">Post to Swap Board</button>
+            </form>
+        </div>
+    {% endif %}
+
+    <div class="card">
+        <h2>Today’s Schedule</h2>
+
+        {% if can_manage_own_shifts or can_manage_all_shifts %}
+            <h3>Add a New Shift</h3>
+            <form action="{{ url_for('add') }}" method="POST">
+                <div class="form-group">
+                    <label>Staff Role</label>
+                    <input type="text" name="role" placeholder="e.g., Weekend Security" required>
+                </div>
+                <div class="form-group">
+                    <label>Shift Time</label>
+                    <input type="text" name="time" placeholder="e.g., 08:00 - 16:00" required>
+                </div>
+                <div class="form-group">
+                    <label>Department</label>
+                    <input type="text" name="department" value="General" placeholder="e.g., Support" required>
+                </div>
+                <div class="form-group">
+                    <label>Location</label>
+                    <input type="text" name="location" value="Main Office" placeholder="e.g., Floor 2" required>
+                </div>
+                <div class="form-group">
+                    <label>Break (mins)</label>
+                    <input type="number" name="break_minutes" value="30" min="0" required style="width: 80px;">
+                </div>
+                <button type="submit" class="btn btn-primary">Save Shift</button>
+            </form>
+        {% else %}
+            <p style="color: var(--text-light); margin-top: 0;">You can view and accept eligible shifts, but cannot create shifts.</p>
+        {% endif %}
+
+        <p style="font-size: 0.9em; color: var(--text-light); margin-top: 10px;">Please contact your manager for any scheduling conflicts.</p>
+    </div>
+
+    <ul>
+        {% for shift in shifts %}
+            <li class="list-item">
+                <div class="shift-details">
+                    <div class="shift-title">{{ shift.role }} : {{ shift.time }}</div>
+                    <div class="shift-meta">
+                        <span><em>Added by: {{ shift.created_by }}</em></span>
+                        <span><strong>Dept:</strong> {{ shift.department }}</span>
+                        <span><strong>Loc:</strong> {{ shift.location }}</span>
+                        <span><strong>Break:</strong> {{ shift.break_minutes }}m</span>
+                    </div>
+                </div>
+
+                <div class="shift-actions">
+                    {% if can_manage_all_shifts or (can_manage_own_shifts and shift.created_by == session.username) %}
+                        <a href="{{ url_for('edit', id=shift.id) }}" class="btn btn-outline btn-sm">Edit</a>
+
+                        <form action="{{ url_for('delete_shift', id=shift.id) }}" method="POST" style="margin: 0;">
+                            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                        </form>
+                    {% endif %}
+
+                    {% if can_manage_schedule and shift.created_by == session.username %}
+                        <form action="{{ url_for('request_swap', id=shift.id) }}" method="POST" style="margin: 0;">
+                            <button type="submit" class="btn btn-warning btn-sm">Request Swap</button>
+                        </form>
+                    {% endif %}
+                </div>
+            </li>
+        {% else %}
+            <div class="card" style="text-align: center; color: var(--text-light);">
+                <p>You have no shifts scheduled right now.</p>
+            </div>
+        {% endfor %}
+    </ul>
+
+    {% if can_review_applications and hr_pending_applications %}
+        <hr>
+        <h2>HR Approval Queue</h2>
+        <p style="color: var(--text-light); font-size: 0.9em; margin-bottom: 15px;">Employee shift applications must be reviewed here before the shift is handed over.</p>
+        <ul>
+            {% for application in hr_pending_applications %}
+                <li class="list-item shift-swap">
+                    <div class="shift-details">
+                        <div class="shift-title">{{ application.role }}: {{ application.time }}</div>
+                        <div class="shift-meta">
+                            <span><em>Applied by: {{ application.requested_by }}</em></span>
+                            <span><strong>Dept:</strong> {{ application.department }}</span>
+                            <span><strong>Loc:</strong> {{ application.location }}</span>
+                        </div>
+                    </div>
+                    <div class="shift-actions">
+                        <form action="{{ url_for('hr_approve_swap', request_id=application.request_id) }}" method="POST" style="margin: 0;">
+                            <button type="submit" class="btn btn-success btn-sm">Approve for Acceptance</button>
+                        </form>
+                    </div>
+                </li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+
+    {% if can_manage_schedule %}
+        <hr>
+        <h2>Shift Swap Board</h2>
+        <ul>
+            {% for swap in swap_board %}
+                <li class="list-item shift-open">
+                    <div class="shift-details">
+                        <div class="shift-title">{{ swap.role }}: {{ swap.time }}</div>
+                        <div class="shift-meta">
+                            <span><em>Offered by {{ swap.created_by.replace('SWAP_BOARD_', '') if swap.created_by.startswith('SWAP_BOARD_') else swap.created_by }}</em></span>
+                            <span><strong>Dept:</strong> {{ swap.department }}</span>
+                            <span><strong>Loc:</strong> {{ swap.location }}</span>
+                        </div>
+                    </div>
+                    <div class="shift-actions">
+                        <form action="{{ url_for('cancel_swap', id=swap.id) }}" method="POST" style="margin: 0;">
+                            <button type="submit" class="btn btn-danger btn-sm">Remove Shift</button>
+                        </form>
+                    </div>
+                </li>
+            {% else %}
+                <div class="card" style="text-align: center; color: var(--text-light);">
+                    <p>No shifts currently available for swap.</p>
+                </div>
+            {% endfor %}
+        </ul>
+
+        {% if pending_swaps %}
+            <hr>
+            <h2>Pending Swap Requests from Other Users</h2>
+            <p style="color: var(--text-light); font-size: 0.9em; margin-bottom: 15px;">These are shifts that other users want to swap. Accept a shift to take over their schedule.</p>
+            <ul>
+                {% for ps in pending_swaps %}
+                    <li class="list-item shift-swap">
+                        <div class="shift-details">
+                            <div class="shift-title">{{ ps.role }}: {{ ps.time }}</div>
+                            <div class="shift-meta">
+                                <span><em>Requested by: {{ ps.requested_by }}</em></span>
+                                <span><strong>Dept:</strong> {{ ps.department }}</span>
+                                <span><strong>Loc:</strong> {{ ps.location }}</span>
+                            </div>
+                        </div>
+
+                        <div class="shift-actions">
+                            {% if has_swapped >= 1 %}
+                                <span style="color: var(--danger-color); font-weight: bold; font-size: 12px;">(Swap Limit Reached)</span>
+                            {% else %}
+                                <form action="{{ url_for('accept_swap', id=ps.shift_id) }}" method="POST" style="margin: 0;">
+                                    <button type="submit" class="btn btn-secondary btn-sm">Accept This Swap</button>
+                                </form>
+                            {% endif %}
+                        </div>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+    {% else %}
+        <hr>
+        <h2>Available Shifts to Accept</h2>
+        <p style="color: var(--text-light); font-size: 0.9em; margin-bottom: 15px;">Browse and accept available shifts from other employees or admin-posted shifts.</p>
+        <ul>
+            {% set all_swaps = swap_board + pending_swaps %}
+            {% for swap in all_swaps %}
+                <li class="list-item shift-swap">
+                    <div class="shift-details">
+                        <div class="shift-title">{{ swap.role }}: {{ swap.time }}</div>
+                        <div class="shift-meta">
+                            {% if swap.requested_by %}
+                                <span><em>Requested by: {{ swap.requested_by }}</em></span>
+                            {% else %}
+                                <span><em>Offered by {{ swap.created_by.replace('SWAP_BOARD_', '') if swap.created_by.startswith('SWAP_BOARD_') else swap.created_by }}</em></span>
+                            {% endif %}
+                            <span><strong>Dept:</strong> {{ swap.department }}</span>
+                            <span><strong>Loc:</strong> {{ swap.location }}</span>
+                        </div>
+                    </div>
+
+                    <div class="shift-actions">
+                        {% if has_swapped >= 1 %}
+                            <span style="color: var(--danger-color); font-weight: bold; font-size: 12px;">(Swap Limit Reached)</span>
+                        {% else %}
+                            <form action="{{ url_for('accept_swap', id=swap.shift_id if swap.shift_id else swap.id) }}" method="POST" style="margin: 0;">
+                                <button type="submit" class="btn btn-success btn-sm">Accept Shift</button>
+                            </form>
+                        {% endif %}
+                    </div>
+                </li>
+            {% else %}
+                <div class="card" style="text-align: center; color: var(--text-light);">
+                    <p>No shifts currently available for swap.</p>
+                </div>
+            {% endfor %}
+        </ul>
+    {% endif %}
+    {% if can_manage_schedule %}
+        <hr>
+        <h2>Submissions for Approval</h2>
+
+        <!-- Pending Shifts -->
+        {% if pending_shifts_for_approval %}
+            <h3>Pending Shifts</h3>
+            <ul>
+                {% for shift in pending_shifts_for_approval %}
+                <li class="list-item">
+                    <div class="shift-details">
+                        <div class="shift-title">{{ shift.role }} : {{ shift.time }}</div>
+                        <div class="shift-meta">
+                            <span><em>Submitted by: {{ shift.created_by }}</em></span>
+                        </div>
+                    </div>
+                    <div class="shift-actions">
+                        <form action="{{ url_for('hr_approve_shift', shift_id=shift.id) }}" method="POST" style="margin: 0;">
+                            <button type="submit" class="btn btn-success btn-sm">Approve</button>
+                        </form>
+                        <form action="{{ url_for('hr_reject_shift', shift_id=shift.id) }}" method="POST" style="margin: 0;">
+                            <button type="submit" class="btn btn-danger btn-sm">Reject</button>
+                        </form>
+                    </div>
+                </li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+
+        <!-- Pending Schedule Entries -->
+        {% if pending_schedules_for_approval %}
+            <h3>Pending Schedule Entries</h3>
+            <ul>
+                {% for entry in pending_schedules_for_approval %}
+                <li class="list-item">
+                    <div class="shift-details">
+                        <div class="shift-title">{{ entry.employee_name }} - {{ entry.work_date }}</div>
+                        <div class="shift-meta">
+                            <span><em>Notes:</em> {{ entry.notes }}</span>
+                        </div>
+                    </div>
+                    <div class="shift-actions">
+                        <form action="{{ url_for('hr_approve_work_day', schedule_id=entry.id) }}" method="POST" style="margin: 0;">
+                            <button type="submit" class="btn btn-success btn-sm">Approve</button>
+                        </form>
+                        <form action="{{ url_for('hr_reject_work_day', schedule_id=entry.id) }}" method="POST" style="margin: 0;">
+                            <button type="submit" class="btn btn-danger btn-sm">Reject</button>
+                        </form>
+                    </div>
+                </li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+    {% endif %}
+</body>
+</html>

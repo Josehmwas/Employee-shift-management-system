@@ -1,0 +1,321 @@
+/* Zoho People Inspired Shift Management Style */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+:root {
+    --primary-color: #F0483E; /* Zoho Red */
+    --primary-hover: #D32F2F;
+    --secondary-color: #007AFF; /* Professional Blue for links/actions */
+    --secondary-hover: #0056b3;
+    --success-color: #2ecc71;
+    --warning-color: #f39c12;
+    --danger-color: #e74c3c;
+    
+    --bg-main: #F4F7F9; /* Light gray background */
+    --bg-card: #FFFFFF;
+    
+    --text-heading: #2C2C2C;
+    --text-body: #555555;
+    --text-light: #888888;
+    
+    --border-color: #E0E6ED;
+    --card-shadow: 0 4px 20px rgba(0,0,0,0.05);
+    --radius-small: 4px;
+    --radius-medium: 8px;
+    --radius-large: 12px;
+}
+
+/* Basic Page Reset and Font */
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background-color: var(--bg-main);
+    color: var(--text-body);
+    line-height: 1.6;
+    padding: 20px;
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+/* Headings */
+h1, h2, h3, h4, h5, h6 {
+    color: var(--text-heading);
+    font-weight: 600;
+    margin-bottom: 15px;
+}
+
+h1 {
+    font-size: 28px;
+    font-weight: 700;
+    border-bottom: 2px solid var(--border-color);
+    padding-bottom: 10px;
+    margin-bottom: 20px;
+}
+
+h2 { font-size: 22px; margin-top: 30px; }
+h3 { font-size: 18px; }
+
+/* Links */
+a {
+    color: var(--secondary-color);
+    text-decoration: none;
+    font-weight: 500;
+    transition: color 0.2s ease;
+}
+
+a:hover {
+    color: var(--secondary-hover);
+    text-decoration: none;
+}
+
+/* Containers & Cards */
+.card, .form-container, .list-item {
+    background-color: var(--bg-card);
+    border-radius: var(--radius-medium);
+    box-shadow: var(--card-shadow);
+    padding: 20px;
+    margin-bottom: 20px;
+    border: 1px solid var(--border-color);
+}
+
+/* Navigation / Actions Bar */
+.actions-bar {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+}
+
+/* Lists (Shift Lists) */
+ul {
+    list-style-type: none;
+    padding: 0;
+}
+
+li.list-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 16px 20px;
+    border-left: 4px solid var(--secondary-color);
+}
+
+li.list-item.shift-open {
+    border-left-color: var(--warning-color);
+}
+
+li.list-item.shift-swap {
+    border-left-color: var(--primary-color);
+}
+
+.shift-details {
+    flex: 1;
+}
+
+.shift-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text-heading);
+    margin-bottom: 4px;
+}
+
+.shift-meta {
+    font-size: 13px;
+    color: var(--text-light);
+    display: flex;
+    gap: 15px;
+    flex-wrap: wrap;
+}
+
+.shift-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+/* Forms and Inputs */
+form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px;
+    align-items: flex-end;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-heading);
+}
+
+input[type="text"],
+input[type="password"],
+input[type="number"],
+input[type="date"],
+select,
+textarea {
+    padding: 10px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-small);
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--text-heading);
+    background-color: #fff;
+    transition: border-color 0.2s;
+    outline: none;
+}
+
+input:focus, select:focus, textarea:focus {
+    border-color: var(--secondary-color);
+    box-shadow: 0 0 0 2px rgba(0, 122, 255, 0.1);
+}
+
+/* Buttons */
+button, .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 18px;
+    border-radius: var(--radius-small);
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    border: none;
+    text-decoration: none;
+    transition: all 0.2s ease;
+    font-family: inherit;
+}
+
+.btn-primary {
+    background-color: var(--primary-color);
+    color: white;
+}
+.btn-primary:hover { background-color: var(--primary-hover); color: white; }
+
+.btn-secondary {
+    background-color: var(--secondary-color);
+    color: white;
+}
+.btn-secondary:hover { background-color: var(--secondary-hover); color: white; }
+
+.btn-success { background-color: var(--success-color); color: white; }
+.btn-success:hover { background-color: #27ae60; color: white; }
+
+.btn-warning { background-color: var(--warning-color); color: white; }
+.btn-warning:hover { background-color: #e67e22; color: white; }
+
+.btn-danger { background-color: var(--danger-color); color: white; }
+.btn-danger:hover { background-color: #c0392b; color: white; }
+
+.btn-outline {
+    background-color: transparent;
+    border: 1px solid var(--border-color);
+    color: var(--text-body);
+}
+.btn-outline:hover {
+    background-color: var(--bg-main);
+    color: var(--text-heading);
+}
+
+.btn-sm {
+    padding: 6px 12px;
+    font-size: 12px;
+}
+
+/* Specific styling for forms where a button is inside */
+form[action*="delete"] button {
+    background-color: var(--danger-color);
+}
+form[action*="delete"] button:hover {
+    background-color: #c0392b;
+}
+
+/* --- Login Page Specific Styles --- */
+body.login-page {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    margin: 0;
+    background-color: var(--bg-main);
+}
+
+.login-container {
+    background-color: var(--bg-card);
+    padding: 40px;
+    border-radius: var(--radius-large);
+    box-shadow: var(--card-shadow);
+    width: 100%;
+    max-width: 400px;
+    border: 1px solid var(--border-color);
+}
+
+.login-container h1 {
+    border-bottom: none;
+    text-align: center;
+    color: var(--text-heading);
+    margin-bottom: 10px;
+    font-size: 24px;
+}
+
+.login-container p {
+    text-align: center;
+    color: var(--text-light);
+    margin-bottom: 25px;
+    font-size: 14px;
+}
+
+.login-container form {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.login-container input[type="text"],
+.login-container input[type="password"] {
+    width: 100%;
+}
+
+.login-container button {
+    width: 100%;
+    margin-top: 10px;
+    padding: 12px;
+    font-size: 16px;
+    background-color: var(--primary-color);
+}
+.login-container button:hover {
+    background-color: var(--primary-hover);
+}
+
+/* Flash Messages */
+.flash-messages {
+    list-style: none;
+    margin-bottom: 20px;
+    padding: 0;
+}
+.flash-message {
+    padding: 15px;
+    border-radius: var(--radius-small);
+    margin-bottom: 10px;
+    font-weight: 500;
+}
+.flash-success { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+.flash-error { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+.flash-info { background-color: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
+
+hr {
+    border: 0;
+    height: 1px;
+    background: var(--border-color);
+    margin: 30px 0;
+}

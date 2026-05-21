@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Edit Shift - Powerstar Portal</title>
+</head>
+<body>
+    <h1>Edit Shift Details</h1>
+    <hr>
+    
+    <form method="POST">
+        <label for="role">Staff Role:</label>
+        <input type="text" id="role" name="role" value="{{ shift.role }}" required>
+        <br><br>
+        
+        <label for="time">Shift Time:</label>
+        <input type="text" id="time" name="time" value="{{ shift.time }}" required>
+        <br><br>
+        
+        <label for="department">Department:</label>
+        <input type="text" id="department" name="department" value="{{ shift.department }}" required>
+        <br><br>
+        
+        <label for="location">Location:</label>
+        <input type="text" id="location" name="location" value="{{ shift.location }}" required>
+        <br><br>
+        
+        <label for="break_minutes">Break Duration (minutes):</label>
+        <input type="number" id="break_minutes" name="break_minutes" value="{{ shift.break_minutes }}" min="0" required>
+        <br><br>
+        
+        <button type="submit">Update Shift</button>
+        <a href="{{ url_for('home') }}">Cancel</a>
+    </form>
+</body>
+</html>

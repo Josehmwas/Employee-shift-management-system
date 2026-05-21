@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Work Calendar - Powerstar</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .calendar-wrapper { background-color: var(--bg-card); padding: 20px; border-radius: var(--radius-medium); box-shadow: var(--card-shadow); border: 1px solid var(--border-color); }
+        .month-year { text-align: center; font-size: 24px; font-weight: 700; color: var(--text-heading); margin-bottom: 20px; }
+        .calendar { width: 100%; border-collapse: collapse; }
+        .calendar th { background-color: var(--bg-main); color: var(--text-heading); padding: 12px; text-align: center; font-weight: 600; border: 1px solid var(--border-color); }
+        .calendar td { border: 1px solid var(--border-color); padding: 10px; height: 100px; vertical-align: top; position: relative; background-color: var(--bg-card); cursor: pointer; transition: background-color 0.2s; }
+        .calendar td:hover { background-color: var(--bg-main); }
+        .calendar .other-month { color: #bdc3c7; background-color: #fafafa; cursor: default; }
+        .calendar .other-month:hover { background-color: #fafafa; }
+        .calendar .today { border: 2px solid var(--primary-color); }
+        .calendar .work-day { background-color: rgba(46, 204, 113, 0.1); border: 2px solid var(--success-color); }
+        .calendar .work-day:hover { background-color: rgba(46, 204, 113, 0.2); }
+        .day-number { font-weight: 600; color: var(--text-heading); margin-bottom: 5px; }
+        .work-indicator { font-size: 12px; color: var(--success-color); font-weight: 600; margin-top: 3px; }
+        
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); }
+        .modal.show { display: flex; justify-content: center; align-items: center; }
+        .modal-content { background-color: var(--bg-card); padding: 30px; border-radius: var(--radius-medium); box-shadow: 0 4px 20px rgba(0,0,0,0.3); width: 90%; max-width: 400px; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .modal-header h2 { margin: 0; color: var(--text-heading); font-size: 20px; }
+        .close-btn { background: none; border: none; font-size: 24px; cursor: pointer; color: var(--text-light); }
+        .close-btn:hover { color: var(--text-heading); }
+        .form-actions { display: flex; gap: 10px; margin-top: 20px; }
+        
+        .legend { display: flex; gap: 20px; margin-top: 20px; justify-content: center; flex-wrap: wrap; }
+        .legend-item { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-body); }
+        .legend-box { width: 24px; height: 24px; border: 2px solid; border-radius: 4px; }
+        .legend-work { background-color: rgba(46, 204, 113, 0.1); border-color: var(--success-color) !important; }
+        .legend-today { background-color: var(--bg-card); border-color: var(--primary-color) !important; }
+        .legend-empty { background-color: var(--bg-card); border-color: var(--border-color) !important; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+        <h1>📅 Work Calendar</h1>
+        <a href="{{ url_for('home') }}" class="btn btn-outline btn-sm">⬅ Back to Dashboard</a>
+    </div>
+    
+    <p>Welcome, <strong>{{ session.username }}</strong>! Track the days you're scheduled to work.</p>
+    
+    <div class="card" style="background-color: var(--bg-main); border: none;">
+        {% set work_days_this_month = schedule_entries|length %}
+        <p style="margin: 0; color: var(--text-heading);">📊 <strong>Days Marked This Month:</strong> {{ work_days_this_month }}</p>
+        <p style="margin: 5px 0 0; font-size: 0.9em; color: var(--text-light);">💡 Click on any date to mark it as a work day, or remove an existing work day.</p>
+    </div>
+    
+    <div class="calendar-wrapper">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <form method="GET" style="margin: 0;">
+                {% if month == 1 %}
+                    <button type="submit" name="month" value="12" class="btn btn-outline">← Prev</button>
+                    <input type="hidden" name="year" value="{{ year - 1 }}">
+                {% else %}
+                    <button type="submit" name="month" value="{{ month - 1 }}" class="btn btn-outline">← Prev</button>
+                    <input type="hidden" name="year" value="{{ year }}">
+                {% endif %}
+            </form>
+            
+            <div class="month-year" style="margin: 0;">
+                {{ ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][month-1] }} {{ year }}
+            </div>
+            
+            <form method="GET" style="margin: 0;">
+                {% if month == 12 %}
+                    <button type="submit" name="month" value="1" class="btn btn-outline">Next →</button>
+                    <input type="hidden" name="year" value="{{ year + 1 }}">
+                {% else %}
+                    <button type="submit" name="month" value="{{ month + 1 }}" class="btn btn-outline">Next →</button>
+                    <input type="hidden" name="year" value="{{ year }}">
+                {% endif %}
+            </form>
+        </div>
+        
+        <table class="calendar">
+            <thead>
+                <tr>
+                    <th>Sun</th>
+                    <th>Mon</th>
+                    <th>Tue</th>
+                    <th>Wed</th>
+                    <th>Thu</th>
+                    <th>Fri</th>
+                    <th>Sat</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for week in calendar %}
+                    <tr>
+                        {% for day in week %}
+                            {% if day == 0 %}
+                                <td class="other-month"></td>
+                            {% else %}
+                                {% set date_str = '%04d-%02d-%02d' | format(year, month, day) %}
+                                {% set is_work_day = date_str in work_dates %}
+                                {% set is_today = date_str == now %}
+                                <td class="{% if is_work_day %}work-day{% endif %} {% if is_today %}today{% endif %}" onclick="openModal('{{ date_str }}')">
+                                    <div class="day-number">{{ day }}</div>
+                                    {% if is_work_day %}
+                                        <div class="work-indicator">✓ Working</div>
+                                        {% if work_dates[date_str].notes %}
+                                            <div style="font-size: 11px; color: var(--text-light); margin-top: 4px; line-height: 1.2;">{{ work_dates[date_str].notes[:20] }}</div>
+                                        {% endif %}
+                                    {% endif %}
+                                </td>
+                            {% endif %}
+                        {% endfor %}
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        
+        <div class="legend">
+            <div class="legend-item">
+                <div class="legend-box legend-work"></div>
+                <span>Work Day</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-box legend-today"></div>
+                <span>Today</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-box legend-empty"></div>
+                <span>No Work</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal for adding/editing work day -->
+<div id="workDayModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>Work Day Details</h2>
+            <button class="close-btn" onclick="closeModal()" type="button">&times;</button>
+        </div>
+        
+        <form id="workDayForm" method="POST" action="{{ url_for('add_work_day') }}" style="display: block;">
+            <div class="form-group" style="margin-bottom: 15px;">
+                <label for="workDate">Date:</label>
+                <input type="date" id="workDate" name="work_date" required readonly style="width: 100%;">
+            </div>
+            
+            <div class="form-group" style="margin-bottom: 15px;">
+                <label for="shiftId">Associated Shift (Optional):</label>
+                <select id="shiftId" name="shift_id" style="width: 100%;">
+                    <option value="">-- Select a shift --</option>
+                    {% for shift in user_shifts %}
+                        <option value="{{ shift.id }}">{{ shift.role }} ({{ shift.time }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            
+            <div class="form-group" style="margin-bottom: 15px;">
+                <label for="notes">Notes:</label>
+                <textarea id="notes" name="notes" placeholder="Add any notes about this work day..." style="width: 100%; min-height: 80px;"></textarea>
+            </div>
+            
+            <div class="form-actions">
+                <button type="submit" class="btn btn-success" style="flex: 1;">💾 Save</button>
+                <button type="button" class="btn btn-danger" onclick="deleteWorkDay()" style="flex: 1;">🗑️ Remove</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    function openModal(dateStr) {
+        const modal = document.getElementById('workDayModal');
+        const dateInput = document.getElementById('workDate');
+        dateInput.value = dateStr;
+        modal.classList.add('show');
+    }
+    
+    function closeModal() {
+        const modal = document.getElementById('workDayModal');
+        modal.classList.remove('show');
+        document.getElementById('workDayForm').reset();
+        document.getElementById('workDate').value = '';
+    }
+    
+    function deleteWorkDay() {
+        const dateStr = document.getElementById('workDate').value;
+        if (confirm('Are you sure you want to remove this work day?')) {
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = `/remove_work_day/${dateStr}`;
+            document.body.appendChild(form);
+            form.submit();
+        }
+    }
+    
+    window.onclick = function(event) {
+        const modal = document.getElementById('workDayModal');
+        if (event.target == modal) {
+            closeModal();
+        }
+    }
+</script>
+</body>
+</html>
