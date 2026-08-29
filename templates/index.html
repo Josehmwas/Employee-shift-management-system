@@ -22,10 +22,24 @@
         {% if can_view_schedule_report %}
             <a href="{{ url_for('schedule_report') }}" class="btn btn-warning">📅 Work Schedule Records</a>
         {% endif %}
+        {% if can_view_attendance %}
+            <a href="{{ url_for('attendance_report') }}" class="btn btn-secondary">👥 Attendance Report</a>
+        {% endif %}
         {% if can_view_calendar %}
             <a href="{{ url_for('calendar') }}" class="btn btn-secondary">📆 Work Calendar</a>
         {% endif %}
     </div>
+
+    {% if can_report_checkin %}
+        <div class="card" style="border-left: 4px solid #2ecc71; background: linear-gradient(135deg, #f5fffa 0%, #ffffff 100%);">
+            <h3 style="color: #2ecc71; margin-top: 0;">Daily Check-In</h3>
+            <p style="font-size: 0.9em; color: var(--text-light); margin-bottom: 15px;">Report your arrival for work today.</p>
+            <button id="checkin-btn" type="button" class="btn btn-success" onclick="reportCheckin()" style="width: 100%; max-width: 300px; padding: 15px;">
+                ✅ Check In for Work
+            </button>
+            <p id="checkin-message" style="margin-top: 10px; display: none; padding: 10px; border-radius: 4px;"></p>
+        </div>
+    {% endif %}
 
     {% if can_manage_schedule %}
         <div class="card" style="border-left: 4px solid var(--warning-color);">
@@ -296,5 +310,50 @@
             </ul>
         {% endif %}
     {% endif %}
+
+    <script>
+        function reportCheckin() {
+            const btn = document.getElementById('checkin-btn');
+            const msg = document.getElementById('checkin-message');
+            
+            btn.disabled = true;
+            btn.style.opacity = '0.5';
+            
+            fetch('{{ url_for("checkin") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                msg.style.display = 'block';
+                if (data.status === 'success') {
+                    msg.style.backgroundColor = '#d4edda';
+                    msg.style.color = '#155724';
+                    msg.style.borderLeft = '4px solid #28a745';
+                    msg.textContent = '✅ ' + data.message;
+                    btn.disabled = true;
+                    btn.textContent = '✅ Checked In';
+                } else {
+                    msg.style.backgroundColor = '#f8d7da';
+                    msg.style.color = '#721c24';
+                    msg.style.borderLeft = '4px solid #f5c6cb';
+                    msg.textContent = '⚠️ ' + data.message;
+                    btn.disabled = false;
+                    btn.style.opacity = '1';
+                }
+            })
+            .catch(error => {
+                msg.style.display = 'block';
+                msg.style.backgroundColor = '#f8d7da';
+                msg.style.color = '#721c24';
+                msg.style.borderLeft = '4px solid #f5c6cb';
+                msg.textContent = '❌ Error: ' + error;
+                btn.disabled = false;
+                btn.style.opacity = '1';
+            });
+        }
+    </script>
 </body>
 </html>

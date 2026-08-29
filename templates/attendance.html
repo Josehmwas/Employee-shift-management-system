@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Attendance Report - Powerstar</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .attendance-filter {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f9f9f9;
+            border-radius: 4px;
+            border-left: 4px solid #007AFF;
+        }
+        .attendance-filter label {
+            font-weight: 600;
+        }
+        .attendance-filter input,
+        .attendance-filter select {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        .attendance-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        .attendance-table th {
+            background: #007AFF;
+            color: white;
+            padding: 12px;
+            text-align: left;
+            font-weight: 600;
+        }
+        .attendance-table td {
+            padding: 12px;
+            border-bottom: 1px solid #ddd;
+        }
+        .attendance-table tr:hover {
+            background: #f5f5f5;
+        }
+        .attendance-table tr:nth-child(even) {
+            background: #f9f9f9;
+        }
+        .check-time {
+            color: #2ecc71;
+            font-weight: 600;
+        }
+        .department-badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 3px;
+            font-size: 12px;
+            font-weight: 600;
+            background: #e8f4f8;
+            color: #0056b3;
+        }
+        .stats-box {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        .stat-card {
+            background: white;
+            border: 2px solid #e0e6ed;
+            border-radius: 4px;
+            padding: 15px;
+            text-align: center;
+        }
+        .stat-card h4 {
+            margin: 0 0 10px 0;
+            font-size: 14px;
+            color: #666;
+            text-transform: uppercase;
+        }
+        .stat-card .number {
+            font-size: 32px;
+            font-weight: 700;
+            color: #007AFF;
+        }
+        .no-data {
+            text-align: center;
+            padding: 40px 20px;
+            color: #888;
+        }
+    </style>
+</head>
+<body>
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 20px;">
+        <h1>{{ report_title }}</h1>
+        <p><a href="{{ url_for('home') }}" class="btn btn-outline btn-sm">← Back to Dashboard</a></p>
+    </div>
+
+    <div class="attendance-filter">
+        <form method="GET" style="display: flex; gap: 15px; flex-wrap: wrap; align-items: center;">
+            <div>
+                <label for="report-type">Report Type:</label>
+                <select id="report-type" name="type" onchange="this.form.submit()">
+                    <option value="daily" {% if report_type == 'daily' %}selected{% endif %}>Daily</option>
+                    <option value="weekly" {% if report_type == 'weekly' %}selected{% endif %}>Weekly</option>
+                    <option value="monthly" {% if report_type == 'monthly' %}selected{% endif %}>Monthly</option>
+                </select>
+            </div>
+            <div>
+                <label for="select-date">{% if report_type == 'daily' %}Date:{% elif report_type == 'weekly' %}Week Starting:{% else %}Month:{% endif %}</label>
+                <input type="date" id="select-date" name="date" value="{{ selected_date }}" onchange="this.form.submit()">
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">Update</button>
+        </form>
+    </div>
+
+    {% if checkins %}
+        {% if report_type == 'daily' %}
+            {% set unique_employees = [] %}
+            {% for checkin in checkins %}
+                {% if checkin.username not in unique_employees %}
+                    {% set _ = unique_employees.append(checkin.username) %}
+                {% endif %}
+            {% endfor %}
+            <div class="stats-box">
+                <div class="stat-card">
+                    <h4>Employees Checked In</h4>
+                    <div class="number">{{ unique_employees|length }}</div>
+                </div>
+            </div>
+        {% endif %}
+
+        <div style="overflow-x: auto;">
+            <table class="attendance-table">
+                <thead>
+                    <tr>
+                        {% if report_type != 'daily' %}
+                            <th>Date</th>
+                        {% endif %}
+                        <th>Employee</th>
+                        <th>Check-In Time</th>
+                        <th>Department</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for checkin in checkins %}
+                        <tr>
+                            {% if report_type != 'daily' %}
+                                <td>{{ checkin.check_in_date }}</td>
+                            {% endif %}
+                            <td><strong>{{ checkin.username }}</strong></td>
+                            <td class="check-time">
+                                {% if checkin.check_in_time %}
+                                    {{ checkin.check_in_time.split('T')[1][:5] if 'T' in checkin.check_in_time else checkin.check_in_time[:5] }}
+                                {% else %}
+                                    N/A
+                                {% endif %}
+                            </td>
+                            <td><span class="department-badge">{{ checkin.department }}</span></td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div style="margin-top: 20px; padding: 15px; background: #f5f5f5; border-radius: 4px; font-size: 0.9em; color: #666;">
+            <p><strong>Total Check-ins:</strong> {{ checkins|length }} | <strong>Unique Employees:</strong> 
+            {% if report_type == 'daily' %}
+                {{ unique_employees|length }}
+            {% else %}
+                {{ checkins|map(attribute='username')|unique|list|length }}
+            {% endif %}
+            </p>
+        </div>
+    {% else %}
+        <div class="no-data">
+            <p>No check-in records found for the selected period.</p>
+            <p style="font-size: 0.9em;">Try selecting a different date or report type.</p>
+        </div>
+    {% endif %}
+
+    <hr style="margin-top: 30px; margin-bottom: 20px;">
+    <p style="text-align: center; color: #888; font-size: 0.9em;">
+        Attendance reports show employee check-ins for work. Employees can check in from the dashboard.
+    </p>
+</body>
+</html>

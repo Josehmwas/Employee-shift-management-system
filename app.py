@@ -23,7 +23,8 @@ def init_db():
         password TEXT NOT NULL,
         user_role TEXT NOT NULL DEFAULT 'employee',
         swaps_accepted INTEGER DEFAULT 0,
-        department TEXT DEFAULT 'General'
+        department TEXT DEFAULT 'General',
+        password_changed BOOLEAN DEFAULT 0
     )''')
 
     # Shifts table
@@ -61,6 +62,16 @@ def init_db():
         UNIQUE(username, work_date)
     )''')
 
+    # Employee check-in table
+    c.execute('''CREATE TABLE IF NOT EXISTS employee_checkins (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT NOT NULL,
+        check_in_date DATE NOT NULL,
+        check_in_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY(username) REFERENCES users(username),
+        UNIQUE(username, check_in_date)
+    )''')
+
     # Check if swap_shift_id column exists, add if not
     try:
         c.execute('SELECT swap_shift_id FROM swap_requests LIMIT 1')
@@ -80,11 +91,16 @@ def init_db():
     except sqlite3.OperationalError:
         c.execute('ALTER TABLE users ADD COLUMN department TEXT DEFAULT "General"')
 
+    try:
+        c.execute('SELECT password_changed FROM users LIMIT 1')
+    except sqlite3.OperationalError:
+        c.execute('ALTER TABLE users ADD COLUMN password_changed BOOLEAN DEFAULT 0')
+
     # Create default users and enforce the exact 4-user set
     default_users = [
         ('admin', 'admin123', 'admin', 'Management'),
-        ('ceo', 'ceo123', 'employee', 'Executive'),
-        ('human_resource_manager', 'hr123', 'employee', 'Human Resources'),
+        ('ceo', 'ceo123', 'executive', 'Executive'),
+        ('human_resource_manager', 'hr123', 'hr', 'Human Resources'),
         ('employees', 'employee123', 'employee', 'General')
     ]
 
@@ -98,12 +114,12 @@ def init_db():
         c.execute('SELECT 1 FROM users WHERE username = ?', (username,))
         if c.fetchone():
             c.execute(
-                'UPDATE users SET password = ?, user_role = ?, department = ? WHERE username = ?',
+                'UPDATE users SET password = ?, user_role = ?, department = ?, password_changed = 0 WHERE username = ?',
                 (hashed_password, role, department, username)
             )
         else:
             c.execute(
-                'INSERT INTO users (username, password, user_role, department) VALUES (?, ?, ?, ?)',
+                'INSERT INTO users (username, password, user_role, department, password_changed) VALUES (?, ?, ?, ?, 0)',
                 (username, hashed_password, role, department)
             )
 
@@ -154,30 +170,48 @@ USER_CAPABILITIES = {
         'manage_all_shifts',
         'manage_own_shifts',
         'accept_swaps',
-        'view_calendar'
+        'view_calendar',
+        'view_attendance'
     },
-    'ceo': {
+    'employee': {
         'view_dashboard',
-        'view_reports'
+        'manage_own_shifts',
+        'accept_swaps',
+        'view_calendar',
+        'report_checkin'
     },
-    'human_resource_manager': {
+    'hr': {
         'view_dashboard',
         'view_schedule_report',
         'manage_schedule',
         'manage_all_shifts',
-        'view_calendar'
+        'view_calendar',
+        'view_attendance'
     },
-    'employees': {
+    'executive': {
         'view_dashboard',
-        'manage_own_shifts',
-        'accept_swaps',
-        'view_calendar'
+        'view_reports'
     }
 }
 
 
+def get_user_role(username):
+    """Get the user role from database"""
+    try:
+        conn = get_db()
+        c = conn.cursor()
+        c.execute('SELECT user_role FROM users WHERE username = ?', (username,))
+        user = c.fetchone()
+        conn.close()
+        return user['user_role'] if user else 'employee'
+    except:
+        return 'employee'
+
+
 def get_user_capabilities(username):
-    return USER_CAPABILITIES.get(username, {'view_dashboard'})
+    """Get capabilities based on user role, not username"""
+    role = get_user_role(username)
+    return USER_CAPABILITIES.get(role, {'view_dashboard'})
 
 
 def user_has_capability(username, capability):
@@ -207,7 +241,9 @@ def capability_context(username):
         'can_manage_own_shifts': user_has_capability(username, 'manage_own_shifts'),
         'can_accept_swaps': user_has_capability(username, 'accept_swaps'),
         'can_view_calendar': user_has_capability(username, 'view_calendar'),
-        'can_review_applications': user_has_capability(username, 'manage_schedule')
+        'can_review_applications': user_has_capability(username, 'manage_schedule'),
+        'can_view_attendance': user_has_capability(username, 'view_attendance'),
+        'can_report_checkin': user_has_capability(username, 'report_checkin')
     }
 
 
@@ -245,6 +281,11 @@ def login():
         if user and check_password_hash(user['password'], password):
             session['username'] = username
             session['user_role'] = user['user_role']
+            
+            # Check if user has changed password on first login
+            if not user['password_changed']:
+                return redirect(url_for('change_password_required'))
+            
             return redirect(url_for('home'))
         else:
             return render_template('login.html', error='Invalid username or password', form_mode='login', users=users)
@@ -271,7 +312,7 @@ def register():
     try:
         hashed_password = generate_password_hash(password)
         c.execute(
-            'INSERT INTO users (username, password, user_role, department) VALUES (?, ?, ?, ?)',
+            'INSERT INTO users (username, password, user_role, department, password_changed) VALUES (?, ?, ?, ?, 1)',
             (username, hashed_password, 'employee', department)
         )
         conn.commit()
@@ -288,6 +329,58 @@ def register():
 def logout():
     session.clear()
     return redirect(url_for('login'))
+
+
+@app.route('/change_password_required', methods=['GET', 'POST'])
+@login_required
+def change_password_required():
+    """Force password and username change on first login"""
+    if request.method == 'POST':
+        new_username = request.form.get('new_username', '').strip()
+        new_password = request.form.get('new_password', '')
+        confirm_password = request.form.get('confirm_password', '')
+        
+        # Validation
+        if not new_username or not new_password:
+            return render_template('change_password.html', error='Username and password are required')
+        
+        if len(new_username) < 3:
+            return render_template('change_password.html', error='Username must be at least 3 characters')
+        
+        if len(new_password) < 6:
+            return render_template('change_password.html', error='Password must be at least 6 characters')
+        
+        if new_password != confirm_password:
+            return render_template('change_password.html', error='Passwords do not match')
+        
+        conn = get_db()
+        c = conn.cursor()
+        
+        # Check if new username is already taken
+        c.execute('SELECT 1 FROM users WHERE username = ? AND username != ?', (new_username, session['username']))
+        if c.fetchone():
+            conn.close()
+            return render_template('change_password.html', error='That username is already taken')
+        
+        try:
+            # Update user with new username and password
+            hashed_password = generate_password_hash(new_password)
+            c.execute('''UPDATE users 
+                        SET username = ?, password = ?, password_changed = 1 
+                        WHERE username = ?''', 
+                     (new_username, hashed_password, session['username']))
+            conn.commit()
+            conn.close()
+            
+            # Update session with new username
+            session['username'] = new_username
+            
+            return redirect(url_for('home'))
+        except sqlite3.IntegrityError:
+            conn.close()
+            return render_template('change_password.html', error='Error updating credentials. Please try again.')
+    
+    return render_template('change_password.html')
 
 
 @app.route('/home')
@@ -967,6 +1060,94 @@ def before_request():
         conn.close()
         if user:
             session['user_role'] = user['user_role']
+
+
+@app.route('/checkin', methods=['POST'])
+@login_required
+def checkin():
+    """Employee check-in endpoint"""
+    from datetime import datetime, date
+    
+    username = session['username']
+    today = date.today().isoformat()
+    
+    conn = get_db()
+    c = conn.cursor()
+    
+    try:
+        c.execute('''INSERT INTO employee_checkins (username, check_in_date, check_in_time)
+                     VALUES (?, ?, ?)''', (username, today, datetime.now().isoformat()))
+        conn.commit()
+        conn.close()
+        return {'status': 'success', 'message': 'Check-in recorded successfully'}
+    except sqlite3.IntegrityError:
+        conn.close()
+        return {'status': 'error', 'message': 'You have already checked in today'}, 400
+    except Exception as e:
+        conn.close()
+        return {'status': 'error', 'message': str(e)}, 500
+
+
+@app.route('/attendance', methods=['GET'])
+@capability_required('view_attendance')
+def attendance_report():
+    """View attendance report for HR and Admin"""
+    from datetime import datetime, timedelta, date
+    
+    report_type = request.args.get('type', 'daily')  # daily, weekly, monthly
+    selected_date = request.args.get('date', date.today().isoformat())
+    
+    conn = get_db()
+    c = conn.cursor()
+    
+    if report_type == 'daily':
+        # Show daily attendance for selected date
+        c.execute('''SELECT DISTINCT ec.username, ec.check_in_date, ec.check_in_time, u.department
+                     FROM employee_checkins ec
+                     JOIN users u ON ec.username = u.username
+                     WHERE ec.check_in_date = ?
+                     ORDER BY ec.check_in_time''', (selected_date,))
+        checkins = [dict(row) for row in c.fetchall()]
+        report_title = f"Daily Attendance Report - {selected_date}"
+        
+    elif report_type == 'weekly':
+        # Show weekly attendance (7 days from selected date)
+        start_date = datetime.strptime(selected_date, '%Y-%m-%d')
+        end_date = start_date + timedelta(days=6)
+        c.execute('''SELECT ec.username, ec.check_in_date, ec.check_in_time, u.department
+                     FROM employee_checkins ec
+                     JOIN users u ON ec.username = u.username
+                     WHERE ec.check_in_date BETWEEN ? AND ?
+                     ORDER BY ec.check_in_date, ec.username''', 
+                  (start_date.isoformat(), end_date.isoformat()))
+        checkins = [dict(row) for row in c.fetchall()]
+        report_title = f"Weekly Attendance Report - {start_date.strftime('%b %d')} to {end_date.strftime('%b %d, %Y')}"
+        
+    elif report_type == 'monthly':
+        # Show monthly attendance
+        start_date = datetime.strptime(selected_date, '%Y-%m-%d').replace(day=1)
+        if start_date.month == 12:
+            end_date = start_date.replace(year=start_date.year + 1, month=1, day=1) - timedelta(days=1)
+        else:
+            end_date = start_date.replace(month=start_date.month + 1, day=1) - timedelta(days=1)
+        
+        c.execute('''SELECT ec.username, ec.check_in_date, ec.check_in_time, u.department
+                     FROM employee_checkins ec
+                     JOIN users u ON ec.username = u.username
+                     WHERE ec.check_in_date BETWEEN ? AND ?
+                     ORDER BY ec.check_in_date, ec.username''', 
+                  (start_date.isoformat(), end_date.isoformat()))
+        checkins = [dict(row) for row in c.fetchall()]
+        report_title = f"Monthly Attendance Report - {start_date.strftime('%B %Y')}"
+    
+    conn.close()
+    
+    return render_template('attendance.html', 
+                          checkins=checkins, 
+                          report_type=report_type,
+                          selected_date=selected_date,
+                          report_title=report_title,
+                          **capability_context(session['username']))
 
 
 if __name__ == '__main__':
